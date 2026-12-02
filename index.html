@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>طريقي إلى المجد – My Football Career</title>
+<style>
+body{margin:0;background:#07140c;color:#eee;font-family:Tahoma,Arial,sans-serif;direction:rtl}
+#app{max-width:480px;margin:auto;padding:12px;min-height:100vh;box-sizing:border-box}
+h1,h2{color:#f5c542;text-align:center}
+button{display:block;width:100%;margin:8px 0;padding:12px;border:0;border-radius:10px;background:linear-gradient(#1f9d55,#0e5f30);color:#fff;font-size:16px;cursor:pointer}
+button.ghost{background:#222;border:1px solid #f5c542}
+button.go{background:linear-gradient(#f5c542,#b8860b);color:#000;font-weight:bold}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid button{margin:0}
+.card{background:#0f2418;border:1px solid #1f6b3c;border-radius:14px;padding:12px;margin:10px 0}
+.hero{text-align:center;background:linear-gradient(160deg,#0f2418,#050c08);border-color:#f5c542;box-shadow:0 10px 25px #000}
+.kit{width:70px;height:70px;border-radius:50%;margin:auto;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:bold;color:#fff;box-shadow:0 0 0 4px #f5c542,0 8px 20px #000}
+.stats3{display:flex;justify-content:space-around;margin-top:10px}
+.stats3 b{font-size:20px;color:#f5c542;display:block}
+.bar{height:8px;background:#222;border-radius:4px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:#2ecc71}
+.top{display:flex;justify-content:space-between;color:#f5c542;font-size:14px}
+label{display:block;margin:8px 0;font-size:14px}
+input,select{width:100%;padding:10px;border-radius:8px;border:1px solid #1f6b3c;background:#081a10;color:#fff;margin-top:4px;box-sizing:border-box}
+.pitch{height:200px;border-radius:12px;background:repeating-linear-gradient(90deg,#1b7a3a 0 40px,#17692f 40px 80px);border:3px solid #fff;position:relative;margin:10px 0;overflow:hidden}
+.ball{position:absolute;width:14px;height:14px;background:#fff;border-radius:50%;box-shadow:0 0 10px #fff}
+.events p{margin:6px 0;padding:8px;background:#0a1a0f;border-radius:8px;font-size:14px}
+.choices button{background:#f5c542;color:#000;font-weight:bold}
+.news p{font-size:13px;margin:4px 0;border-bottom:1px solid #1f3d2a;padding-bottom:4px}
+.center{text-align:center;padding-top:15vh}
+.sub,small{color:#aaa}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const KEY='mfc_save_v1';
+const SK={spd:'السرعة',sht:'التسديد',drb:'المراوغة',pas:'التمرير',str:'القوة البدنية',fit:'اللياقة',vis:'الرؤية',def:'الدفاع'};
+const POS={striker:'مهاجم',winger:'جناح',mid:'وسط',def:'دفاع',gk:'حارس مرمى'};
+const W={
+ striker:{sht:3,drb:1,spd:2,str:1,pas:1,vis:1,fit:1,def:0},
+ winger:{spd:3,drb:3,pas:2,sht:2,fit:1,str:1,vis:1,def:0},
+ mid:{pas:3,vis:3,drb:2,fit:2,str:1,sht:1,spd:1,def:1},
+ def:{def:4,str:3,spd:1,pas:1,fit:1,vis:1,drb:0,sht:0},
+ gk:{def:4,vis:2,fit:2,str:1,spd:1,pas:1,sht:0,drb:0}
+};
+const COUNTRIES=['مصر','السعودية','المغرب','الجزائر','تونس','الأردن','الإمارات','العراق','قطر','فرنسا','البرازيل','إسبانيا'];
+const OPP=['الصقور','النسور','الفتح','النجمة','الشرطة','المدينة الرياضية','الفجر','العمالقة','الشباب الذهبي','نادي الميدان','الأمل','الحي الجديد'];
+const ATT=['تسديد','تمرير','مراوغة'], DEF=['قطع الكرة','تمرير لبناء الهجمة','تغطية المساحة'];
+const ITEMS={
+ house:{n:'منزل',p:800,f:3},
+ car:{n:'سيارة',p:300,f:2},
+ boots:{n:'حذاء احترافي (+دقة وتجاوز للمدافعين)',p:80},
+ kit:{n:'ملابس تدريب (+3 لياقة)',p:40,fit:3},
+ agent:{n:'وكيل أعمال (+15% على قيمة العروض)',p:150}
+};
+const WEEKS=20;
+let P=null,S=1,week=1,sessions=3,_ans=null;
+
+const $=i=>document.getElementById(i);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const ri=(a,b)=>Math.floor(rnd(a,b+1));
+const cl=(x,a,b)=>Math.max(a,Math.min(b,x));
+const pk=a=>a[Math.floor(Math.random()*a.length)];
+const calc=p=>{const w=W[p.pos];let s=0,t=0;for(const k in SK){s+=p.sk[k]*w[k];t+=w[k];}return Math.round(s/t);};
+function msg(t){P.news.push(`${S}-${week}: ${t}`);if(P.news.length>40)P.news.shift();}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({P,S,week,sessions}));}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.P){P=d.P;S=d.S;week=d.week;sessions=d.sessions;return true;}}catch(e){}return false;}
+function ask(list){return new Promise(r=>{_ans=r;$('ch').innerHTML=list.map((o,i)=>`<button onclick="answer(${i})">${o}</button>`).join('');});}
+function answer(i){if(_ans){const f=_ans;_ans=null;f(i);}}
+
+function menu(){
+ const has=!!localStorage.getItem(KEY);
+ $('app').innerHTML=`<div class="center"><h1>طريقي إلى المجد</h1><p class="sub">My Football Career</p>
+ ${has?'<button class="go" onclick="cont()">متابعة المسيرة</button>':''}
+ <button onclick="newForm()">مسيرة جديدة</button>
+ <button class="ghost" onclick="$('imp').click()">استيراد حفظ (JSON)</button>
+ <input id="imp" type="file" accept=".json,application/json" hidden onchange="importSave(event)"></div>`;
+}
+function cont(){if(load())home();else menu();}
+
+function newForm(){
+ const opt=o=>o.map(x=>`<option>${x}</option>`).join('');
+ $('app').innerHTML=`<h2>إنشاء اللاعب</h2><div class="card">
+ <label>اسم اللاعب<input id="nm" maxlength="20"></label>
+ <label>البلد<select id="cty">${opt(COUNTRIES)}</select></label>
+ <label>العمر<select id="age">${opt([16,17,18,19])}</select></label>
+ <label>مركز اللعب<select id="pos">${Object.entries(POS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
+ <label>القدم المفضلة<select id="foot">${opt(['اليمنى','اليسرى','كلتاهما'])}</select></label>
+ <label>رقم القميص<input id="num" type="number" min="1" max="99" value="10"></label>
+ <label>الطول (سم)<input id="h" type="number" min="150" max="210" value="178"></label>
+ <label>الوزن (كغ)<input id="w" type="number" min="50" max="110" value="70"></label>
+ <label>لون القميص<input id="kit" type="color" value="#0f9d58"></label>
+ <button class="go" onclick="create()">ابدأ المسيرة</button></div>
+ <button class="ghost" onclick="menu()">رجوع</button>`;
+}
+function create(){
+ const g=id=>$(id).value.trim();
+ const name=g('nm');
+ if(!name){alert('أدخل اسم اللاعب');return;}
+ const num=+g('num');
+ if(!(num>=1&&num<=99)){alert('رقم القميص يجب أن يكون بين 1 و99');return;}
+ const sk={};for(const k in SK)sk[k]=40;
+ P={name,country:g('cty'),age:+g('age'),pos:g('pos'),foot:g('foot'),num,h:+g('h'),w:+g('w'),kit:g('kit'),
+    sk,energy:100,money:2,club:'أكاديمية النجوم',clubRating:42,salary:0,contractEnd:0,offers:[],
+    goals:0,assists:0,apps:0,sGoals:0,sApps:0,inj:0,susp:0,fame:0,items:{},news:[],retired:false,seasons:[],rating:40};
+ S=1;week=1;sessions=3;
+ msg('بدأت مسيرتك مع أكاديمية النجوم');
+ save();home();
+}
+
+function home(){
+ if(P.retired)return retireScreen();
+ P.rating=calc(P);
+ const offers=(P.offers||[]).length;
+ $('app').innerHTML=`
+ <div class="top"><span>الموسم ${S}</span><span>الأسبوع ${week}/${WEEKS}</span></div>
+ <div class="card hero"><div class="kit" style="background:${P.kit}">${P.num}</div>
+  <h2 style="margin:8px 0 4px">${P.name}</h2>
+  <p class="sub">${POS[P.pos]} • ${P.country} • ${P.age} سنة • ${P.foot}</p>
+  <div class="stats3"><div><b>${P.rating}</b><small>التقييم</small></div><div><b>${P.money.toFixed(1)}</b><small>الرصيد (ألف$)</small></div><div><b>${P.fame}</b><small>الشهرة</small></div></div>
+  <p>النادي: ${P.club} (${P.clubRating}) • الراتب: ${Math.round(P.salary)} ألف$/سنة</p>
+  <small>الطاقة ${P.energy}%</small><div class="bar"><i style="width:${P.energy}%"></i></div>
+  ${P.inj>0?`<p>🤕 مصاب لمدة ${P.inj} أسبوع</p>`:''}${P.susp>0?`<p>🟥 موقوف ${P.susp} أسبوع</p>`:''}
+ </div>
+ <div class="grid">
+  <button onclick="trainScreen()">🏋️ تدريب (${sessions} جلسات)</button>
+  <button onclick="rest()">😴 راحة</button>
+  <button onclick="party()">🎉 سهرة</button>
+  <button onclick="shop()">🛍️ المتجر</button>
+  <button onclick="stats()">📊 الإحصائيات</button>
+  <button onclick="transferScreen()">📨 العروض${offers?' ('+offers+')':''}</button>
+ </div>
+ <button class="go" onclick="nextWeek()">⚽ الأسبوع التالي</button>
+ <div class="card news">${P.news.slice(-6).reverse().map(n=>`<p>${n}</p>`).join('')}</div>
+ <button class="ghost" onclick="save();menu()">حفظ والخروج</button>
+ <button class="ghost" onclick="exportSave()">تصدير الحفظ</button>`;
+}
+
+function trainScreen(){
+ $('app').innerHTML=`<h2>التدريب</h2><p class="sub">الجلسات المتبقية هذا الأسبوع: ${sessions} • كل جلسة تستهلك 20 من الطاقة</p>
+ <div class="grid">${Object.keys(SK).map(k=>`<button onclick="train('${k}')">${SK[k]}<br><small>${P.sk[k]}</small></button>`).join('')}</div>
+ <button class="ghost" onclick="home()">رجوع</button>`;
+}
+function train(k){
+ if(sessions<=0){alert('انتهت جلسات التدريب لهذا الأسبوع');return trainScreen();}
+ if(P.energy<20){alert('طاقتك منخفضة، خذ راحة أولاً');return trainScreen();}
+ sessions--;P.energy-=20;
+ const eff=0.5+P.sk.fit/200;
+ let gain=Math.random()<0.6*eff+0.25?1:0;
+ if(Math.random()<0.08*eff)gain=2;
+ if(gain&&P.sk[k]>=80&&Math.random()<0.5)gain=0;
+ if(gain){P.sk[k]=Math.min(99,P.sk[k]+gain);msg(`تحسن ${SK[k]} +${gain}`);}
+ else msg(`تدربت على ${SK[k]} دون تحسن ملحوظ`);
+ save();home();
+}
+function rest(){P.energy=Math.min(100,P.energy+35);msg('أخذت راحة واستعدت طاقتك');save();home();}
+function party(){
+ if(P.energy<15){alert('أنت متعب جداً للسهر');return home();}
+ P.energy-=15;P.fame+=2;P.sk.fit=Math.max(20,P.sk.fit-1);P.money=Math.max(0,P.money-0.5);
+ msg('سهرة زادت شهرتك لكنها أثرت على لياقتك');save();home();
+}
+
+function shop(){
+ $('app').innerHTML=`<h2>المتجر</h2>`+Object.entries(ITEMS).map(([k,it])=>`<div class="card"><b>${it.n}</b><p>${it.p} ألف$ ${P.items[k]&&k!=='kit'?'• تم الشراء':''}</p><button onclick="buy('${k}')">شراء</button></div>`).join('')+`<button class="ghost" onclick="home()">رجوع</button>`;
+}
+function buy(k){
+ const it=ITEMS[k];
+ if(P.items[k]&&k!=='kit'){alert('هذا العنصر مشترى بالفعل');return shop();}
+ if(P.money<it.p){alert('رصيدك لا يكفي لشراء '+it.n);return shop();}
+ P.money-=it.p;P.items[k]=(P.items[k]||0)+1;
+ if(it.f)P.fame+=it.f;
+ if(it.fit)P.sk.fit=Math.min(99,P.sk.fit+it.fit);
+ msg('اشتريت '+it.n);save();shop();
+}
+
+function stats(){
+ $('app').innerHTML=`<h2>الإحصائيات</h2>
+ <div class="card"><p>الأهداف: ${P.goals} • التمريرات الحاسمة: ${P.assists} • المباريات: ${P.apps}</p>
+ <p>التقييم العام: ${calc(P)} • الشهرة: ${P.fame} • العمر: ${P.age}</p>
+ <p>الطول: ${P.h} سم • الوزن: ${P.w} كغ • القدم: ${P.foot}</p></div>
+ <div class="card">${Object.entries(SK).map(([k,v])=>`<p>${v}: <b>${P.sk[k]}</b></p><div class="bar"><i style="width:${P.sk[k]}%"></i></div>`).join('')}</div>
+ <div class="card">${P.seasons.length?P.seasons.map(s=>`<p>الموسم ${s.n}: ${s.g} هدف في ${s.m} مباراة</p>`).join(''):'<p>لم تكتمل مواسم بعد</p>'}</div>
+ <button class="ghost" onclick="home()">رجوع</button>`;
+}
+
+async function nextWeek(){
+ if(P.retired)return retireScreen();
+ P.energy=Math.min(100,P.energy+25+Math.floor(P.sk.fit/10));
+ P.money+=P.salary/52;
+ if(P.inj>0)P.inj--;
+ if(P.susp>0)P.susp--;
+ sessions=3;
+ if(P.inj===0&&P.susp===0&&Math.random()<0.85)await playMatch();
+ else msg(P.inj>0?'أنت مصاب ولم تشارك في المباراة':P.susp>0?'أنت موقوف عن المباراة':'لم تُلعب مباراة هذا الأسبوع');
+ week++;
+ if(week>WEEKS)return seasonEnd();
+ save();home();
+}
+
+async function playMatch(){
+ const opp=pk(OPP), oppR=P.clubRating+ri(-6,6);
+ const starter=Math.random()<cl((P.rating-P.clubRating+25)/50,0.15,0.95);
+ const att=['striker','winger','mid'].includes(P.pos);
+ const types=att?['shoot','pass','dribble']:['tackle','pass','cover'];
+ const labels=att?ATT:DEF;
+ const ev=[];let gs=0,ast=0,yc=0,red=false,inj=false;
+ const boots=P.items.boots?0.03:0;
+ const show=()=>{$('app').innerHTML=`<div class="match"><h2>${P.club} ضد ${opp}</h2>
+  <div class="pitch"><div class="ball" style="left:${ri(10,90)}%;top:${ri(20,80)}%"></div></div>
+  <div class="events">${ev.map(x=>`<p>${x}</p>`).join('')}</div><div id="ch" class="choices"></div></div>`;};
+ const act=type=>{
+  if(type==='shoot'){
+   const p=cl(0.08+P.sk.sht/220+(P.pos==='striker'?0.08:0)+boots,0.03,0.6);
+   if(Math.random()<p){gs++;return '⚽ هدف! سددت الكرة إلى الشباك';}
+   return pk(['تسديدة مرت بجوار القائم','أبعد الحارس الكرة ببراعة','ارتطمت الكرة بالعارضة']);
+  }
+  if(type==='pass'){
+   if(Math.random()<0.3+P.sk.pas/250){
+    if(Math.random()<0.4){ast++;return '🅰️ تمريرة حاسمة أدت إلى هدف!';}
+    return 'تمريرة ناجحة تبني الهجمة';
+   }
+   return 'تمريرة متقطعة وفقدت الكرة';
+  }
+  if(type==='dribble'){
+   if(Math.random()<0.2+P.sk.drb/130+boots){
+    return 'تجاوزت المدافع ثم '+act('shoot');
+   }
+   if(Math.random()<0.12){yc++;return '🟨 مراوغة انتهت بخطأ وبطاقة صفراء';}
+   return 'فقدت الكرة في المراوغة';
+  }
+  if(type==='tackle'){
+   if(Math.random()<0.25+P.sk.def/120)return 'قطعت الكرة بنجاح';
+   if(Math.random()<0.15){yc++;return '🟨 احتكاك متأخر وبطاقة صفراء';}
+   return 'فات المهاجم من أمامك';
+  }
+  if(type==='cover'){
+   return Math.random()<0.4+P.sk.def/250?'تغطية ممتازة أوقفت الهجمة':'انكشفت المساحة قليلاً وتدخلت بصعوبة';
+  }
+ };
+
+ if(!starter){ev.push('جلست على دكة البدلاء ولم تدخل المباراة');show();}
+ else{
+  for(const m of [20,45,70]){
+   ev.push(`${m}' لحظة حاسمة... اختر قرارك:`);
+   show();
+   const i=await ask(labels);
+   ev.push(`${m}' ${act(types[i])}`);
+   if(yc>=2){ev.push(`${m}' 🟥 طرد ${P.name} بعد بطاقتين صفراوين!`);red=true;break;}
+   if(Math.random()<0.02*(1-P.sk.fit/120)){ev.push(`${m}' 🤕 إصابة! خرج ${P.name} من الملعب`);inj=true;break;}
+  }
+ }
+
+ const tOther=Math.max(0,Math.round(rnd(0,2.2)+(P.clubRating-oppR)/30));
+ const og=Math.max(0,Math.round(rnd(0,2.2)+(oppR-P.clubRating)/30));
+ const tg=gs+tOther;
+ const win=tg>og,drawn=tg===og;
+ const mr=cl(6+gs*0.9+ast*0.5+(win?0.4:drawn?0:-0.4)+rnd(-0.8,0.8)-yc*0.3-(starter?0:0.5),3,10).toFixed(1);
+
+ if(starter){P.apps++;P.sApps++;}
+ P.goals+=gs;P.assists+=ast;P.sGoals+=gs;P.fame+=gs+(win?1:0);
+ P.energy=Math.max(0,P.energy-15);
+ if(red)P.susp=2;
+ if(inj)P.inj=ri(1,6);
+ if(starter&&Math.random()<0.25){const k=pk(Object.keys(SK));if(P.sk[k]<99)P.sk[k]++;}
+ ev.push(`النتيجة النهائية: ${P.club} ${tg} - ${og} ${opp}`);
+ ev.push(`تقييمك في المباراة: ${mr}`);
+ msg(`${P.club} ${tg}-${og} ${opp}: ${gs} أهداف و${ast} تمريرات حاسمة`);
+ show();
+ await ask(['متابعة']);
+ save();
+}
+
+function seasonEnd(){
+ P.seasons.push({n:S,g:P.sGoals,m:P.sApps});
+ msg(`📅 انتهى الموسم ${S}: ${P.sGoals} هدف في ${P.sApps} مباراة`);
+ P.sGoals=0;P.sApps=0;
+ P.age++;
+ if(P.age>=30)for(const k of ['spd','fit','str'])if(Math.random()<0.5)P.sk[k]=Math.max(20,P.sk[k]-ri(0,P.age>=33?3:1));
+ const r=calc(P);P.rating=r;
+ if(P.age>=35||(P.age>=33&&Math.random()<0.35)){P.retired=true;save();return retireScreen();}
+ if(P.club==='بلا نادي'||P.contractEnd<=S||P.clubRating<r-3||Math.random()<0.3){
+  P.offers=makeOffers(r);
+  if(P.offers.length)msg(`وصلتك ${P.offers.length} عروض انتقال`);
+ }
+ S++;week=1;sessions=3;
+ save();home();
+}
+function makeOffers(r){
+ const n=ri(1,3),out=[],used=new Set();
+ for(let i=0;i<n;i++){
+  let club;do{club=pk(OPP);}while(used.has(club));used.add(club);
+  const cr=cl(Math.round(r+rnd(-8,8)+P.fame/15),25,95);
+  out.push({club,cr,salary:Math.round(cr*cr/25*(P.items.agent?1.15:1)),years:ri(1,4)});
+ }
+ return out;
+}
+
+function transferScreen(){
+ const L=P.offers||[];
+ $('app').innerHTML=`<h2>عروض الانتقال</h2><p class="sub">النادي الحالي: ${P.club} (${P.clubRating}) • الراتب: ${Math.round(P.salary)} ألف$</p>`+
+ (L.length?L.map((o,i)=>`<div class="card"><b>${o.club}</b><p>تقييم النادي ${o.cr} • الراتب ${o.salary} ألف$ سنوياً • ${o.years} سنوات</p>
+ <div class="grid"><button onclick="acceptOffer(${i})">قبول</button><button class="ghost" onclick="negotiate(${i})">تفاوض</button><button class="ghost" onclick="rejectOffer(${i})">رفض</button></div></div>`).join('')
+ :'<p>لا توجد عروض حالياً</p>')+
+ `<button class="ghost" onclick="release()">فسخ العقد الحالي (غرامة ${Math.round(P.salary*0.5)} ألف$)</button>
+ <button class="ghost" onclick="home()">رجوع</button>`;
+}
+function negotiate(i){
+ const o=P.offers[i];
+ const x=Math.random();
+ if(x<0.4){o.salary=Math.round(o.salary*1.2);alert('وافق النادي على رفع الراتب 20%');}
+ else if(x<0.7){alert('رفض النادي رفع الراتب');}
+ else{P.offers.splice(i,1);alert('سحب النادي عرضه');}
+ save();transferScreen();
+}
+function acceptOffer(i){
+ const o=P.offers[i];
+ P.club=o.club;P.clubRating=o.cr;P.salary=o.salary;P.contractEnd=S+o.years;P.offers=[];
+ msg(`انتقلت إلى ${o.club} بعقد ${o.years} سنوات`);
+ save();home();
+}
+function rejectOffer(i){P.offers.splice(i,1);save();transferScreen();}
+function release(){
+ const pen=Math.round(P.salary*0.5);
+ if(P.money<pen){alert('لا تملك مبلغ الغرامة');return;}
+ P.money-=pen;P.club='بلا نادي';P.clubRating=30;P.salary=0;P.contractEnd=S;
+ P.offers=makeOffers(calc(P));
+ msg('فسخت عقدك وأصبحت بلا نادي');
+ save();home();
+}
+
+function retireScreen(){
+ P.retired=true;save();
+ $('app').innerHTML=`<h1>اعتزال ${P.name}</h1><div class="card">
+ <p>بعد ${P.seasons.length} موسماً في الملاعب</p>
+ <p>إجمالي الأهداف: ${P.goals} • المساعدات: ${P.assists} • المباريات: ${P.apps}</p>
+ <p>التقييم العام عند الاعتزال: ${calc(P)}</p></div>
+ <button class="go" onclick="menu()">العودة للقائمة</button>`;
+}
+
+function exportSave(){
+ const b=new Blob([JSON.stringify({P,S,week,sessions})],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='my-football-career.json';a.click();
+}
+function importSave(e){
+ const f=e.target.files[0];if(!f)return;
+ const rd=new FileReader();
+ rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d.P)throw 0;P=d.P;S=d.S;week=d.week;sessions=d.sessions;save();home();}catch(x){alert('ملف غير صالح');}};
+ rd.readAsText(f);
+}
+
+menu();
+</script>
+</body>
+</html>
