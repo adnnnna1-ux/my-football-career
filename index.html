@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>طريقي إلى المجد – My Football Career</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
 body{margin:0;background:#07140c;color:#eee;font-family:Tahoma,Arial,sans-serif;direction:rtl}
 #app{max-width:480px;margin:auto;padding:12px;min-height:100vh;box-sizing:border-box}
@@ -211,7 +212,75 @@ function dot(c,w,h,x,y,col,num,hl){
  if(hl){c.strokeStyle='#f5c542';c.lineWidth=w*.004;c.stroke();}
  c.fillStyle='#fff';c.font='bold '+(r*1.1)+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(num,x*w,y*h);
 }
+let scene=null,ren=null,cam=null,pl=[],ballM=null;
+const FW=60,FH=38;
+const wx=x=>(x-.5)*FW,wz=y=>(y-.5)*FH;
+function mkTex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);return new THREE.CanvasTexture(c);}
+function mkPlayer(col,num,me){
+ const g=new THREE.Group();
+ const add=(geo,mat,x,y)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,0);g.add(m);};
+ const skin=new THREE.MeshStandardMaterial({color:0xe0b08a});
+ add(new THREE.CylinderGeometry(.55,.6,1.6,12),new THREE.MeshStandardMaterial({color:col}),0,2.1);
+ add(new THREE.CylinderGeometry(.5,.45,.8,12),new THREE.MeshStandardMaterial({color:0x111111}),0,.9);
+ add(new THREE.CylinderGeometry(.18,.16,1.4,8),skin,-.2,.2);
+ add(new THREE.CylinderGeometry(.18,.16,1.4,8),skin,.2,.2);
+ add(new THREE.SphereGeometry(.42,16,12),skin,0,3.3);
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:mkTex(128,128,(c,w,h)=>{
+  c.fillStyle=me?'#f5c542':'rgba(0,0,0,.65)';c.beginPath();c.arc(w/2,h/2,w/2,0,Math.PI*2);c.fill();
+  c.fillStyle=me?'#000':'#fff';c.font='bold 78px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(num,w/2,h/2+4);})}));
+ sp.scale.set(3.5,3.5,1);sp.position.set(0,4.6,0);g.add(sp);
+ g.scale.setScalar(.42);scene.add(g);return g;
+}
+function initScene(){
+ const cv=$('pitchCv');if(!cv||!window.THREE)return;
+ const W=cv.clientWidth,H=Math.round(W*.6);
+ try{ren=new THREE.WebGLRenderer({canvas:cv,antialias:true});}catch(e){cv.insertAdjacentHTML('afterend','<p>متصفحك لا يدعم العرض ثلاثي الأبعاد</p>');return;}
+ ren.setPixelRatio(Math.min(window.devicePixelRatio||1,2.5));
+ ren.setSize(W,H,false);cv.style.height=H+'px';
+ scene=new THREE.Scene();
+ scene.background=mkTex(4,256,(c,w,h)=>{const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#1d3557');g.addColorStop(.6,'#f4a261');g.addColorStop(1,'#ffb703');c.fillStyle=g;c.fillRect(0,0,w,h);});
+ scene.fog=new THREE.Fog(0xf4a261,90,220);
+ cam=new THREE.PerspectiveCamera(42,W/H,.1,500);cam.position.set(0,34,44);cam.lookAt(0,0,0);
+ scene.add(new THREE.HemisphereLight(0xfff1d6,0x3a5a2a,.9));
+ const sun=new THREE.DirectionalLight(0xffd29a,1.1);sun.position.set(-30,40,20);scene.add(sun);
+ const pitch=new THREE.Mesh(new THREE.PlaneGeometry(FW,FH),new THREE.MeshStandardMaterial({roughness:.9,map:mkTex(2048,1310,(c,w,h)=>{
+  for(let i=0;i<14;i++){c.fillStyle=i%2?'#2f8f3a':'#2a7f33';c.fillRect(i*w/14,0,w/14,h);}
+  c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=5;
+  c.strokeRect(40,40,w-80,h-80);
+  c.beginPath();c.moveTo(w/2,40);c.lineTo(w/2,h-40);c.stroke();
+  c.beginPath();c.arc(w/2,h/2,h*.15,0,Math.PI*2);c.stroke();
+  c.strokeRect(40,h*.25,w*.14,h*.5);c.strokeRect(w-40-w*.14,h*.25,w*.14,h*.5);})}));
+ pitch.rotation.x=-Math.PI/2;scene.add(pitch);
+ const crowd=mkTex(256,128,(c,w,h)=>{const cols=['#e63946','#1d3557','#f1faee','#ffb703','#2a9d8f','#ffffff'];for(let i=0;i<900;i++){c.fillStyle=cols[i%cols.length];c.fillRect(Math.random()*w,Math.random()*h,5,5);}});
+ const stand=(x,z,rx,rz)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(rx,10,rz),new THREE.MeshStandardMaterial({map:crowd}));m.position.set(x,5,z);scene.add(m);};
+ stand(0,-FH/2-9,FW+30,8);stand(0,FH/2+9,FW+30,8);stand(-FW/2-9,0,8,FH+30);stand(FW/2+9,0,8,FH+30);
+ [[-FW/2-4,-FH/2-4],[FW/2+4,-FH/2-4],[-FW/2-4,FH/2+4],[FW/2+4,FH/2+4]].forEach(([x,z])=>{
+  const p=new THREE.Mesh(new THREE.CylinderGeometry(.4,.6,32),new THREE.MeshStandardMaterial({color:0xcccccc}));p.position.set(x,16,z);scene.add(p);
+  const l=new THREE.Mesh(new THREE.BoxGeometry(4,2,2),new THREE.MeshStandardMaterial({color:0xffffee,emissive:0xffeeaa,emissiveIntensity:1}));l.position.set(x,32,z);scene.add(l);});
+ const wm=new THREE.MeshStandardMaterial({color:0xffffff});
+ [-1,1].forEach(s=>{const x=s*FW/2;
+  [-3.65,3.65].forEach(z=>{const p=new THREE.Mesh(new THREE.BoxGeometry(.3,2.4,.3),wm);p.position.set(x,1.2,z);scene.add(p);});
+  const b=new THREE.Mesh(new THREE.BoxGeometry(.3,.3,7.3),wm);b.position.set(x,2.4,0);scene.add(b);});
+ pl=[];
+ TEAM.forEach((p,i)=>pl.push({g:mkPlayer('#2ecc71',i+2,false),x:p[0],y:p[1]}));
+ OPPT.forEach((p,i)=>pl.push({g:mkPlayer('#e74c3c',i+2,false),x:p[0],y:p[1]}));
+ pl.push({g:mkPlayer(P.kit,P.num,true),me:true});
+ ballM=new THREE.Mesh(new THREE.SphereGeometry(.35,20,16),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.4}));scene.add(ballM);
+ const R=ren,S=scene,C=cam;
+ const loop=t=>{if(!R.domElement.isConnected)return;pl.forEach((o,i)=>{o.g.position.y=Math.abs(Math.sin(t/300+i))*.06;});R.render(S,C);requestAnimationFrame(loop);};
+ requestAnimationFrame(loop);
+}
+function place(){
+ pl.forEach(o=>{const x=o.me?PX:o.x,y=o.me?PY:o.y;o.g.position.x=wx(x);o.g.position.z=wz(y);});
+ ballM.position.set(wx(BX),.35,wz(BY));
+}
 function drawAll(){
+ if(!window.THREE)return;
+ if(!scene)initScene();
+ if(!scene)return;
+ place();ren.render(scene,cam);
+}
+function drawAllOld(){
  const cv=$('pitchCv');if(!cv)return;
  const dpr=Math.min(window.devicePixelRatio||1,3);
  const w=Math.round(cv.clientWidth*dpr*1.5),h=Math.round(w*0.62);
@@ -251,7 +320,7 @@ async function playMatch(){
  const boots=P.items.boots?0.03:0;
  const show=()=>{$('app').innerHTML=`<div class="match"><h2>${P.club} ضد ${opp}</h2>
   <canvas id="pitchCv" class="pitchCv"></canvas>
-  <div class="events">${ev.map(x=>`<p>${x}</p>`).join('')}</div><div id="ch" class="choices"></div></div>`;drawAll();};
+  <div class="events">${ev.map(x=>`<p>${x}</p>`).join('')}</div><div id="ch" class="choices"></div></div>`;if(ren)ren.forceContextLoss();ren=null;scene=null;drawAll();};
  const act=type=>{
   if(type==='shoot'){
    const p=cl(0.08+P.sk.sht/220+(P.pos==='striker'?0.08:0)+boots,0.03,0.6);
